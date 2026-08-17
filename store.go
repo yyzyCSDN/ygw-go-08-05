@@ -52,11 +52,11 @@ func (s *MemoryStore) List(context.Context) ([]Session, error) {
 func (s *MemoryStore) DeleteIfExpired(_ context.Context, id string, observedBeat, cutoff time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, ok := s.sessions[id]
+	current, ok := s.sessions[id]
 	if !ok {
 		return false, nil
 	}
-	if observedBeat.After(cutoff) {
+	if !current.LastBeatAt.Equal(observedBeat) || current.LastBeatAt.After(cutoff) {
 		return false, nil
 	}
 	delete(s.sessions, id)

@@ -21,3 +21,34 @@ func TestSweepRemovesOnlyExpiredSessions(t *testing.T) {
 		t.Fatal("fresh session removed")
 	}
 }
+
+func TestDeleteIfExpiredPreservesRefreshedSession(t *testing.T) {
+	ctx := context.Background()
+	store := NewMemoryStore()
+	old := time.Unix(100, 0)
+	if err := store.Put(ctx, Session{ID: "s1", UserID: "ana", LastBeatAt: old, Sequence: 1}); err != nil {
+		t.Fatal(err)
+	}
+	observed, err := store.Get(ctx, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refreshed := observed.Clone()
+	refreshed.LastBeatAt = old.Add(time.Minute)
+	refreshed.Sequence = 2
+	if err := store.Put(ctx, refreshed); err != nil {
+		t.Fatal(err)
+	}
+
+	deleted, err := store.DeleteIfExpired(ctx, "s1", observed.LastBeatAt, old.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted {
+		t.Fatal("stale sweep snapshot deleted a refreshed session")
+	}
+	current, err := store.Get(ctx, "s1")
+	if err != nil || current.Sequence != 2 {
+		t.Fatalf("refreshed session missing: %#v err=%v", current, err)
+	}
+}
