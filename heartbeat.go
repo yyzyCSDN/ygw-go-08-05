@@ -47,6 +47,13 @@ func (s *Service) Record(ctx context.Context, beat Beat) error {
 	if at.IsZero() {
 		at = time.Now()
 	}
+	// Restored sessions may predate the attributes field and arrive with a nil
+	// map (e.g. decoded from records stored without it). Initialize it so the
+	// beat is recorded instead of panicking, while preserving any attributes
+	// that were already present.
+	if session.Attributes == nil {
+		session.Attributes = make(map[string]string)
+	}
 	session.Attributes["last_transport"] = beat.Transport
 	session.LastBeatAt = at
 	session.Sequence = beat.Sequence
