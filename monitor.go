@@ -2,6 +2,7 @@ package heartbeat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -18,7 +19,16 @@ func NewMonitor(repo Repository, policy Policy, metrics *Metrics) *Monitor {
 func (m *Monitor) Status(ctx context.Context, id string, now time.Time) (State, error) {
 	session, err := m.repo.Get(ctx, id)
 	if err != nil {
-		return "", fmt.Errorf("%w: %s", ErrSessionNotFound, id)
+		if errors.Is(err, ErrSessionNotFound) {
+			// The session genuinely does not exist: preserve the original
+			// not-found semantics so callers can match it with errors.Is.
+			return "", fmt.Errorf("%w: %s", ErrSessionNotFound, id)
+		}
+		// The repository itself failed to read (e.g. it is temporarily
+		// unavailable). Surface this as a distinct, identifiable cause so a
+		// transient store outage is not mistaken for a deleted session; the
+		// underlying error is preserved for the caller to inspect.
+		return "", fmt.Errorf("%w: %s: %w", ErrRepositoryUnavailable, id, err)
 	}
 	return m.policy.State(session, now), nil
 }
