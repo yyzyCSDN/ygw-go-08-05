@@ -29,9 +29,9 @@ func (r Reporter) Report(ctx context.Context, sessions []Session) error {
 	if err != nil {
 		return fmt.Errorf("send heartbeat report: %w", err)
 	}
+	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return fmt.Errorf("heartbeat report status %d", response.StatusCode)
 	}
-	defer response.Body.Close()
 	return nil
 }
