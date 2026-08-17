@@ -36,7 +36,11 @@ func (h *HistoryStore) Recent(id string, limit int) []Beat {
 	if limit < 0 {
 		limit = 0
 	}
-	if limit > len(values) && limit <= h.limit {
+	// Clamp to what is actually available. Append already trims stored beats to
+	// h.limit, so len(values) never exceeds the window; clamping here covers both
+	// "requested beyond current count" and "requested beyond window capacity"
+	// without underflowing the slice expression below.
+	if limit > len(values) {
 		limit = len(values)
 	}
 	return append([]Beat(nil), values[len(values)-limit:]...)
