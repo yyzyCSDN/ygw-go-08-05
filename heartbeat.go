@@ -47,6 +47,9 @@ func (s *Service) Record(ctx context.Context, beat Beat) error {
 	if at.IsZero() {
 		at = time.Now()
 	}
+	if session.Attributes == nil {
+		session.Attributes = make(map[string]string)
+	}
 	session.Attributes["last_transport"] = beat.Transport
 	session.LastBeatAt = at
 	session.Sequence = beat.Sequence
