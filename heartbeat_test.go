@@ -33,3 +33,14 @@ func TestStaleSequenceIsRejected(t *testing.T) {
 		t.Fatal("stale sequence accepted")
 	}
 }
+
+func TestRecentClampsOversizedLimit(t *testing.T) {
+	history := NewHistoryStore(8)
+	history.Append(Beat{SessionID: "s1", Sequence: 1})
+	history.Append(Beat{SessionID: "s1", Sequence: 2})
+
+	values := history.Recent("s1", 10)
+	if len(values) != 2 || values[0].Sequence != 1 || values[1].Sequence != 2 {
+		t.Fatalf("unexpected recent history: %#v", values)
+	}
+}
