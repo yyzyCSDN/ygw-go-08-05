@@ -18,7 +18,7 @@ func NewMonitor(repo Repository, policy Policy, metrics *Metrics) *Monitor {
 func (m *Monitor) Status(ctx context.Context, id string, now time.Time) (State, error) {
 	session, err := m.repo.Get(ctx, id)
 	if err != nil {
-		return "", fmt.Errorf("%w: %s", ErrSessionNotFound, id)
+		return "", fmt.Errorf("load heartbeat session: %w", err)
 	}
 	return m.policy.State(session, now), nil
 }

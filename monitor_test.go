@@ -2,9 +2,23 @@ package heartbeat
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
+
+var errMonitorRepository = errors.New("heartbeat store offline")
+
+type monitorFailureRepo struct{}
+
+func (monitorFailureRepo) Get(context.Context, string) (Session, error) {
+	return Session{}, errMonitorRepository
+}
+func (monitorFailureRepo) Put(context.Context, Session) error      { return errMonitorRepository }
+func (monitorFailureRepo) List(context.Context) ([]Session, error) { return nil, errMonitorRepository }
+func (monitorFailureRepo) DeleteIfExpired(context.Context, string, time.Time, time.Time) (bool, error) {
+	return false, errMonitorRepository
+}
 
 func TestSweepRemovesOnlyExpiredSessions(t *testing.T) {
 	store := NewMemoryStore()
@@ -19,5 +33,13 @@ func TestSweepRemovesOnlyExpiredSessions(t *testing.T) {
 	}
 	if _, err := store.Get(context.Background(), "new"); err != nil {
 		t.Fatal("fresh session removed")
+	}
+}
+
+func TestStatusPreservesRepositoryFailure(t *testing.T) {
+	monitor := NewMonitor(monitorFailureRepo{}, Policy{}, NewMetrics())
+	_, err := monitor.Status(context.Background(), "desk-17", time.Now())
+	if err == nil || !errors.Is(err, errMonitorRepository) {
+		t.Fatalf("repository failure was misclassified: %v", err)
 	}
 }
